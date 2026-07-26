@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-07-26 02:05:44",
+  "scope": "same-frequency 1h (westock 1h universe + BTC 1h)",
+  "btc_source": "Binance data-api (真实)",
+  "universe_meta": {
+    "source": "npz-cache(daily-placeholder)",
+    "frequency": "1d-placeholder",
+    "generated_by": "fetch_westock_1h.py",
+    "n_stocks": 40
+  },
+  "params": {
+    "db_size": 39,
+    "btc_bars": 1000,
+    "interval": "1h",
+    "horizon": 12,
+    "notional": 50.0,
+    "leverage": 3.0,
+    "fee_rate": 0.0004,
+    "win_step": 1,
+    "topk": 15,
+    "COST_K": 20.0
+  },
+  "results": {
+    "BASELINE": {
+      "config": "BASELINE",
+      "min_corr": 0.93,
+      "win": 60,
+      "cost_penalty": 0.0,
+      "effective_min_corr": 0.93,
+      "n_scanned": 928,
+      "n_neutral": 59,
+      "n_trades": 82,
+      "trade_rate_pct": 8.84,
+      "winrate_pct": 37.8,
+      "dir_acc_pct": 42.7,
+      "total_net": -32.66,
+      "mean_net": -0.3983,
+      "scan_sec": 6.8
+    },
+    "TUNED": {
+      "config": "TUNED",
+      "min_corr": 0.95,
+      "win": 30,
+      "cost_penalty": 1.5,
+      "effective_min_corr": 0.962,
+      "n_scanned": 958,
+      "n_neutral": 35,
+      "n_trades": 25,
+      "trade_rate_pct": 2.61,
+      "winrate_pct": 32.0,
+      "dir_acc_pct": 36.0,
+      "total_net": -8.53,
+      "mean_net": -0.3414,
+      "scan_sec": 3.7
+    }
+  },
+  "delta_tuned_minus_baseline": {
+    "n_trades": -57,
+    "winrate_pct": -5.8,
+    "total_net": 24.13,
+    "mean_net": 0.0569,
+    "expectation_improved": true
+  }
+}
