@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纸面测试 · 最佳参数寻优报告</title>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#161b22; --panel2:#1c232c; --border:#2a313c;
+    --text:#e6edf3; --muted:#8b949e; --blue:#388bfd; --orange:#f0883e;
+    --green:#3fb950; --red:#f85149; --yellow:#d29922; --purple:#a371f7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;line-height:1.6;padding:28px 20px 60px}
+  .wrap{max-width:1120px;margin:0 auto}
+  h1{font-size:26px;font-weight:700;letter-spacing:.5px}
+  h2{font-size:18px;margin:30px 0 14px;padding-left:11px;border-left:4px solid var(--orange)}
+  .sub{color:var(--muted);font-size:13px;margin-top:6px}
+  .grid{display:grid;gap:16px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:840px){.g3,.g4{grid-template-columns:1fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .card.hl{border-color:var(--orange);box-shadow:0 0 0 1px rgba(240,136,62,.25)}
+  .tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600}
+  .tag.best{background:rgba(240,136,62,.15);color:var(--orange);border:1px solid rgba(240,136,62,.4)}
+  .tag.risk{background:rgba(163,113,247,.15);color:var(--purple);border:1px solid rgba(163,113,247,.4)}
+  .tag.base{background:rgba(139,148,158,.15);color:var(--muted);border:1px solid var(--border)}
+  .bignet{font-size:32px;font-weight:800;margin:8px 0 2px}
+  .pos{color:var(--red)} .neg{color:var(--green)}
+  .kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+  .kv .k{color:var(--muted)} .kv .v{font-weight:600}
+  .params{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+  .p{display:flex;justify-content:space-between;font-size:12.5px;background:var(--panel2);padding:6px 10px;border-radius:7px}
+  .p .pn{color:var(--muted)} .p .pv{font-weight:700;color:var(--orange)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;position:sticky;top:0;background:var(--panel)}
+  td:first-child,th:first-child{text-align:left}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  .rowbest td{background:rgba(240,136,62,.08)}
+  .tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px}
+  canvas{width:100%;height:280px;display:block}
+  .note{background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.3);border-radius:10px;padding:14px 16px;font-size:13px;color:#d9c48a;margin-top:14px}
+  .note b{color:var(--yellow)}
+  .barrow{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:12.5px}
+  .barrow .lb{width:110px;color:var(--muted);text-align:right}
+  .barrow .track{flex:1;background:var(--panel2);border-radius:5px;height:20px;position:relative;overflow:hidden}
+  .barrow .fill{height:100%;border-radius:5px}
+  .barrow .vl{width:120px;font-weight:600}
+  .legend{display:flex;gap:18px;font-size:12px;color:var(--muted);margin:6px 0 2px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .foot{color:var(--muted);font-size:12px;margin-top:34px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 纸面测试 · 最佳参数自动寻优报告</h1>
+  <div class="sub" id="subline"></div>
+
+  <h2>推荐参数一览</h2>
+  <div class="grid g3" id="cards"></div>
+
+  <h2>三方对比 · 关键指标</h2>
+  <div class="tblwrap"><table id="cmp"></table></div>
+
+  <h2>净收益最优组合 · 权益曲线</h2>
+  <div class="card"><canvas id="eq"></canvas>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--orange)"></span>净收益最优</span>
+      <span><span class="dot" style="background:var(--muted)"></span>当前默认</span>
+    </div>
+  </div>
+
+  <h2>单因子敏感性分析</h2>
+  <div class="sub" style="margin-bottom:10px">其余参数固定为「净收益最优」，只改动单个维度，观察净收益边际变化（红=盈利，绿=亏损，中国习惯）。</div>
+  <div class="grid g4" id="sens"></div>
+
+  <h2>Top 10 组合（按净收益）</h2>
+  <div class="tblwrap"><table id="top"></table></div>
+
+  <div class="note" id="caveat"></div>
+
+  <div class="foot">形态镜像策略 · 参数寻优引擎 · 忠实复刻纸面 PAPER 开平仓逻辑（硬止损/SBD/跟踪止盈/跟涨止损/周期强平）</div>
+</div>
+
+<script>
+const R = {"generated_at": "2026-07-26 12:34:50", "meta": {"win": 30, "Hmax": 24, "t_step": 2, "n_scan": 173, "btc_len": 400, "btc_first": 63028.35, "btc_last": 64538.01, "btc_source": "Binance 1h (真实)", "db_size": 2000}, "fixed": {"leverage": 3.0, "notional": 50.0, "H": 12}, "grid_size": 10368, "min_trades_guard": 15, "default": {"n_trades": 83, "total_net": -7.02, "mean_net": -0.0846, "winrate_pct": 39.8, "dir_acc_pct": 44.6, "max_dd": 12.59, "profit_factor": 0.835, "sharpe": -0.068, "reasons": {"timeout": 51, "sbd": 21, "trail": 7, "sl": 4}, "curve": [-0.69, -0.45, -0.48, -0.54, -1.52, -2.77, -3.55, -3.77, -3.73, -1.83, -2.83, -1.58, -0.48, -3.92, 1.16, 0.29, 0.22, -0.74, -0.14, 0.77, -0.75, -1.91, -1.04, -0.78, -0.85, -2.2, -0.36, 2.41, 0.82, -1.79, -0.4, 1.37, 2.59, 2.66, 2.17, 1.77, 1.32, 0.96, 0.05, -1.18, 0.45, 2.12, 3.54, 2.59, 3.04, 3.29, 4.02, 4.56, 4.72, 5.01, 5.46, 5.12, 4.67, 3.99, 3.85, 3.24, 2.54, 2.21, 1.61, 2.29, 3.23, 2.58, 3.83, 2.78, 1.35, -0.57, -1.52, -2.41, -3.62, -2.59, -3.15, -3.96, -4.74, -5.15, -5.58, -6.49, -3.93, -5.7, -6.34, -6.82, -6.76, -7.13, -7.02], "cfg": {"cand_set": "normal", "min_corr": 0.93, "sl_pct": 1.0, "tp_pct": 1.0, "T": 2.5, "trail_dist": 2.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": false}}, "best_by_net": {"n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222, "reasons": {"timeout": 23, "trail": 11, "sl": 10, "sbd": 2}, "curve": [-0.04, 0.01, -0.39, -1.64, -1.86, -2.8, -3.8, -2.55, -1.44, 1.55, 6.64, 7.55, 8.9, 7.87, 8.47, 8.78, 11.85, 13.23, 14.95, 14.64, 14.85, 15.09, 16.17, 17.84, 19.26, 20.51, 20.95, 21.2, 20.61, 20.27, 20.75, 20.79, 21.33, 21.02, 19.85, 18.67, 18.39, 17.72, 16.77, 15.88, 15.79, 15.74, 14.83, 13.94, 13.3, 12.82], "cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}}, "best_risk_adjusted": {"n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222, "reasons": {"timeout": 23, "trail": 11, "sl": 10, "sbd": 2}, "curve": [-0.04, 0.01, -0.39, -1.64, -1.86, -2.8, -3.8, -2.55, -1.44, 1.55, 6.64, 7.55, 8.9, 7.87, 8.47, 8.78, 11.85, 13.23, 14.95, 14.64, 14.85, 15.09, 16.17, 17.84, 19.26, 20.51, 20.95, 21.2, 20.61, 20.27, 20.75, 20.79, 21.33, 21.02, 19.85, 18.67, 18.39, 17.72, 16.77, 15.88, 15.79, 15.74, 14.83, 13.94, 13.3, 12.82], "cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}}, "top10_by_net": [{"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 0.8, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.68, "mean_net": 0.2758, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.859, "sharpe": 0.219}], "top10_by_risk": [{"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 2.5, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 2.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 1.0, "T": 3.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": true, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.82, "mean_net": 0.2787, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.877, "sharpe": 0.222}, {"cfg": {"cand_set": "fitneg", "min_corr": 0.92, "sl_pct": 0.5, "tp_pct": 0.8, "T": 2.0, "trail_dist": 1.5, "trailing": true, "use_ratchet": false, "ratchet_pct": 3.0, "only_long": true}, "n_trades": 46, "total_net": 12.68, "mean_net": 0.2758, "winrate_pct": 50.0, "dir_acc_pct": 56.5, "max_dd": 8.51, "profit_factor": 1.859, "sharpe": 0.219}], "sensitivity": {"only_long": [{"value": false, "total_net": 4.32, "n_trades": 79, "winrate_pct": 41.8, "max_dd": 12.85}, {"value": true, "total_net": 12.82, "n_trades": 46, "winrate_pct": 50.0, "max_dd": 8.51}], "cand_set": [{"value": "normal", "total_net": 6.79, "n_trades": 49, "winrate_pct": 42.9, "max_dd": 9.69}, {"value": "fitneg", "total_net": 12.82, "n_trades": 46, "winrate_pct": 50.0, "max_dd": 8.51}], "sl_pct": [{"value": 0.5, "total_net": 12.82, "n_trades": 46, "winrate_pct": 50.0, "max_dd": 8.51}, {"value": 0.8, "total_net": 12.41, "n_trades": 46, "winrate_pct": 52.2, "max_dd": 9.57}, {"value": 1.0, "total_net": 12.41, "n_trades": 46, "winrate_pct": 52.2, "max_dd": 9.57}, {"value": 1.5, "total_net": 12.58, "n_trades": 46, "winrate_pct": 52.2, "max_dd": 11.0}, {"value": 2.0, "total_net": 12.58, "n_trades": 46, "winrate_pct": 52.2, "max_dd": 11.0}, {"value": 3.0, "total_net": 12.58, "n_trades": 46, "winrate_pct": 52.2, "max_dd": 11.0}], "use_ratchet": [{"value": false, "total_net": 12.82, "n_trades": 46, "winrate_pct": 50.0, "max_dd": 8.51}, {"value": true, "total_net": 12.82, "n_trades": 46, "winrate_pct": 50.0, "max_dd": 8.51}]}};
+const money = v => (v>=0?'+':'') + v.toFixed(2) + 'u';
+const cls = v => v>=0?'pos':'neg';   // 中国习惯：正=红(pos) 负=绿(neg)
+
+// ---- 顶部信息 ----
+const m = R.meta||{};
+document.getElementById('subline').innerHTML =
+  `生成时间 ${R.generated_at} ｜ 数据源 ${m.btc_source||'-'}（${m.btc_len||'-'} 根 1h，${(m.btc_first||0).toFixed(0)}→${(m.btc_last||0).toFixed(0)}）`+
+  ` ｜ 股票宇宙 ${m.db_size||'-'} 只 ｜ 网格 ${R.grid_size} 组合 ｜ 固定 ${R.fixed.leverage}X × ${R.fixed.notional}u，持仓上限 ${R.fixed.H}h ｜ 样本量护栏 ≥${R.min_trades_guard} 笔`;
+
+// ---- 参数中文名 ----
+const PN = {cand_set:'候选集', min_corr:'开仓门槛 min_corr', sl_pct:'硬止损 %', tp_pct:'止盈激活 %',
+            T:'SBD 乘数 T', trail_dist:'跟踪距离 ×σ', trailing:'移动跟踪', use_ratchet:'跟涨止损',
+            ratchet_pct:'跟涨回撤 %', only_long:'仅做多'};
+const PV = (k,v)=>{
+  if(k==='cand_set') return v==='fitneg'?'仅 fit<0':'常规';
+  if(k==='only_long') return v?'开':'关';
+  if(k==='trailing') return v?'开':'关';
+  if(k==='use_ratchet') return v?'开':'关';
+  return v;
+};
+const PORDER = ['cand_set','min_corr','sl_pct','tp_pct','T','trail_dist','only_long','use_ratchet','ratchet_pct','trailing'];
+
+function paramGrid(cfg){
+  return '<div class="params">'+PORDER.filter(k=>k in cfg).map(k=>
+    `<div class="p"><span class="pn">${PN[k]}</span><span class="pv">${PV(k,cfg[k])}</span></div>`).join('')+'</div>';
+}
+function statCard(r, tagHtml){
+  if(!r){return `<div class="card">${tagHtml}<div class="sub" style="margin-top:12px">无满足样本量的组合</div></div>`;}
+  const hl = tagHtml.includes('best')?' hl':'';
+  return `<div class="card${hl}">${tagHtml}
+    <div class="bignet ${cls(r.total_net)}">${money(r.total_net)}</div>
+    <div class="sub">${r.n_trades} 笔 ｜ 单笔均净 ${money(r.mean_net)}</div>
+    <div style="margin-top:10px">
+      <div class="kv"><span class="k">胜率</span><span class="v">${r.winrate_pct}%</span></div>
+      <div class="kv"><span class="k">方向准确率</span><span class="v">${r.dir_acc_pct}%</span></div>
+      <div class="kv"><span class="k">最大回撤</span><span class="v neg">-${r.max_dd}u</span></div>
+      <div class="kv"><span class="k">盈亏比 PF</span><span class="v">${r.profit_factor}</span></div>
+      <div class="kv"><span class="k">夏普式(均净/波动)</span><span class="v">${r.sharpe}</span></div>
+    </div>
+    ${paramGrid(r.cfg)}</div>`;
+}
+document.getElementById('cards').innerHTML =
+  statCard(R.best_by_net, '<span class="tag best">★ 净收益最优（推荐）</span>')+
+  statCard(R.best_risk_adjusted, '<span class="tag risk">◆ 风险调整最优</span>')+
+  statCard(R.default, '<span class="tag base">当前面板默认</span>');
+
+// ---- 对比表 ----
+function cmpTable(){
+  const cols = [['指标',''],['当前默认','default'],['净收益最优','best_by_net'],['风险调整最优','best_risk_adjusted']];
+  const rows = [
+    ['净收益(u)', r=>money(r.total_net), true],
+    ['开仓笔数', r=>r.n_trades],
+    ['单笔均净(u)', r=>money(r.mean_net), true],
+    ['胜率(%)', r=>r.winrate_pct],
+    ['方向准确率(%)', r=>r.dir_acc_pct],
+    ['最大回撤(u)', r=>'-'+r.max_dd],
+    ['盈亏比 PF', r=>r.profit_factor],
+    ['夏普式', r=>r.sharpe],
+  ];
+  const P = ['cand_set','min_corr','sl_pct','tp_pct','T','trail_dist','only_long','use_ratchet','ratchet_pct'];
+  let h = '<tr>'+cols.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>';
+  for(const [name,fn,color] of rows){
+    h += '<tr><td>'+name+'</td>'+cols.slice(1).map(c=>{
+      const r=R[c[1]]; if(!r) return '<td>-</td>';
+      const v=fn(r); const cc=color?(' class="'+cls(r.total_net)+'"'):'';
+      return `<td${cc}>${v}</td>`;
+    }).join('')+'</tr>';
+  }
+  for(const k of P){
+    h += '<tr><td style="color:var(--muted)">'+PN[k]+'</td>'+cols.slice(1).map(c=>{
+      const r=R[c[1]]; if(!r||!r.cfg) return '<td>-</td>';
+      return `<td>${PV(k,r.cfg[k])}</td>`;
+    }).join('')+'</tr>';
+  }
+  return h;
+}
+document.getElementById('cmp').innerHTML = cmpTable();
+
+// ---- Top10 ----
+function topTable(){
+  const P=['cand_set','min_corr','sl_pct','tp_pct','T','trail_dist','only_long','use_ratchet'];
+  let h='<tr><th>#</th><th>净收益</th><th>笔数</th><th>均净</th><th>胜率%</th><th>方向%</th><th>回撤</th><th>PF</th>'
+       +P.map(k=>`<th>${PN[k]}</th>`).join('')+'</tr>';
+  (R.top10_by_net||[]).forEach((r,i)=>{
+    h+=`<tr class="${i===0?'rowbest':''}"><td>${i+1}</td>`+
+       `<td class="${cls(r.total_net)}">${money(r.total_net)}</td>`+
+       `<td>${r.n_trades}</td><td>${money(r.mean_net)}</td><td>${r.winrate_pct}</td>`+
+       `<td>${r.dir_acc_pct}</td><td>-${r.max_dd}</td><td>${r.profit_factor}</td>`+
+       P.map(k=>`<td>${PV(k,r.cfg[k])}</td>`).join('')+'</tr>';
+  });
+  return h;
+}
+document.getElementById('top').innerHTML = topTable();
+
+// ---- 敏感性 ----
+function sensCards(){
+  const S=R.sensitivity||{}; let html='';
+  for(const factor of Object.keys(S)){
+    const rows=S[factor];
+    const mx=Math.max(1,...rows.map(r=>Math.abs(r.total_net)));
+    let bars=rows.map(r=>{
+      const w=Math.max(3,Math.abs(r.total_net)/mx*100);
+      const col=r.total_net>=0?'var(--red)':'var(--green)';
+      return `<div class="barrow"><div class="lb">${PV(factor,r.value)}</div>
+        <div class="track"><div class="fill" style="width:${w}%;background:${col}"></div></div>
+        <div class="vl ${cls(r.total_net)}">${money(r.total_net)} <span style="color:var(--muted);font-weight:400">·${r.n_trades}笔</span></div></div>`;
+    }).join('');
+    html+=`<div class="card" style="grid-column:span 2"><div style="font-weight:600;margin-bottom:8px">${PN[factor]||factor}</div>${bars}</div>`;
+  }
+  return html;
+}
+document.getElementById('sens').innerHTML = sensCards();
+
+// ---- 权益曲线 ----
+function drawEquity(){
+  const cv=document.getElementById('eq');
+  const dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth, H=280;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+  const a=(R.best_by_net&&R.best_by_net.curve)||[];
+  const b=(R.default&&R.default.curve)||[];
+  const all=a.concat(b); if(!all.length){ctx.fillStyle='#8b949e';ctx.fillText('无曲线数据',20,30);return;}
+  let mn=Math.min(0,...all), mx=Math.max(0,...all); if(mx===mn)mx=mn+1;
+  const pad=36, plotW=W-pad*2, plotH=H-pad*1.4;
+  const X=i=>pad+ (a.length>1? i/(Math.max(a.length,b.length)-1)*plotW : 0);
+  const Y=v=>pad*0.5 + (mx-v)/(mx-mn)*plotH;
+  // 网格 + 0 线
+  ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){const y=pad*0.5+g/4*plotH;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke();
+    ctx.fillStyle='#8b949e';ctx.font='11px sans-serif';ctx.textAlign='right';
+    ctx.fillText((mx-(mx-mn)*g/4).toFixed(0)+'u',pad-6,y+3);}
+  const y0=Y(0); ctx.strokeStyle='rgba(139,148,158,.5)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(pad,y0);ctx.lineTo(W-pad,y0);ctx.stroke();ctx.setLineDash([]);
+  function line(arr,color,wd){if(arr.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=wd;ctx.beginPath();
+    arr.forEach((v,i)=>{const x=pad+i/(arr.length-1)*plotW,y=Y(v);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+  line(b,'#8b949e',1.6);
+  line(a,'#f0883e',2.4);
+}
+drawEquity();
+window.addEventListener('resize',drawEquity);
+
+// ---- 提示 ----
+document.getElementById('caveat').innerHTML =
+  '<b>方法与口径</b>：本报告用<b>真实 BTC 1h</b> + <b>真实股票宇宙</b>，忠实复刻纸面 PAPER 引擎的逐根开平仓判定'+
+  '（peak→跟涨止损→硬止损→SBD 共识清盘→移动跟踪止盈→周期强平），匹配器只跑两遍生成候选后对退出/过滤参数做全网格扫描。'+
+  '「周期强平」在 1h 数据上以最大持仓 '+R.fixed.H+' 根 K 线近似；杠杆/仓位固定 '+R.fixed.leverage+'X×'+R.fixed.notional+'u。'+
+  '绝对数值会随数据窗口与持仓上限变化，请以<b>相对排名与参数方向</b>为准，并在面板 PAPER 模式二次验证后再考虑实盘。';
+</script>
+</body>
+</html>
